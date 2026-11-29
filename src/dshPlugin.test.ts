@@ -730,6 +730,19 @@ describe('dsh settings card route', () => {
     );
   });
 
+  it('reports keyless fetch defaults and saved opt-outs separately from endpoint URLs', async () => {
+    await withConfig(
+      { engines: { firecrawl: { baseURL: 'https://edge.example', keylessFetch: false }, keenable: {} } },
+      async (handler) => {
+        const { status, body } = await callRoute(handler, getOf('/modsearch/config'));
+        expect(status).toBe(200);
+        const summary = JSON.parse(body);
+        expect(summary.engines.firecrawl).toMatchObject({ baseURL: 'https://edge.example', keylessFetch: false });
+        expect(summary.engines.keenable.keylessFetch).toBe(true);
+      },
+    );
+  });
+
   it('stores free page-fetch switches independently from API/CDN endpoint overrides', async () => {
     await withConfig(
       {
