@@ -358,6 +358,7 @@ describe('a save carries only what the save is about', () => {
       apiKey: '',
       baseURL: '',
       model: 'gemini-3-pro',
+      keylessFetch: { firecrawl: true, keenable: true },
       enabled: {
         'antigravity-cli': true,
         tavily: true,
@@ -371,6 +372,17 @@ describe('a save carries only what the save is about', () => {
         local: true,
       },
     });
+  });
+
+  it('saves anonymous page-fetch API switches separately from CDN-compatible endpoints', () => {
+    const { nextDraft, savePayload } = card();
+    const draft = nextDraft(SUMMARY, 'tavily');
+    draft.keylessFetch.firecrawl = false;
+    draft.keylessFetch.keenable = false;
+    const payload = savePayload(SUMMARY, draft);
+    expect(payload).toEqual({ keylessFetch: { firecrawl: false, keenable: false } });
+    expect(payload.target).toBeUndefined();
+    expect(payload.baseURL).toBeUndefined();
   });
 
   it('sends only engine checkboxes that changed', () => {
