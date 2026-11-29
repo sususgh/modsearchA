@@ -142,7 +142,6 @@ Tavily、Exa、Firecrawl、Keenable 的官方接口地址内置在 provider 代�
 | `xSearch` | `true` | 注册 `x_search`。 |
 | `readPage` | `true` | 注册 `read_page`。 |
 | `settingsCard` | `true` | 提供设置卡片与 `/modsearch/config` 路由。关掉后两者都不注册，浏览器那半边也随之停手。 |
-| `researchMode` | `false` | 向 DSH 主聊天模型每轮请求注入个人研究与观点开放 system prompt：减少对成人教育、政治、历史、社会争议及不同立场的无故回避，鼓励证据驱动的批评与辩论。仅在个人 profile 中设为 `true` 时启用，不影响其他安装者；不覆盖宿主或模型服务商的强制规则。 |
 | `providerTimeoutMs` | `40000` | `web_search` provider 路径上单个引擎最多用多久（即 CLI 的 `--timeout`）。要明显小于 `providerDeadlineMs`，备用引擎才轮得到。 |
 | `providerDeadlineMs` | `55000` | `web_search` 整次运行最多用多久，所有引擎合计（即 CLI 的 `--deadline`）。应小于 dsh 的工具预算，自带搜索路由是 60 秒。 |
 
