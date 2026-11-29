@@ -98,7 +98,12 @@ async function load(config?: Record<string, unknown>) {
   };
   const tools = new Map<string, RegisteredTool>();
   const providers: RegisteredProvider[] = [];
+  const promptSections: Array<Record<string, unknown>> = [];
   const ctx = {
+    systemPrompt: {
+      getSectionOrder: (name: string) => name === 'DEPLOYMENT_PERSONA_SUFFIX' ? 10200 : 0,
+      section: (section: Record<string, unknown>) => { promptSections.push(section); return () => {}; },
+    },
     tools: {
       register: (definition: RegisteredTool) => {
         tools.set(definition.name, definition);
@@ -111,7 +116,7 @@ async function load(config?: Record<string, unknown>) {
     },
   };
   plugin.apply(ctx as never, config);
-  return { tools, providers };
+  return { tools, providers, promptSections };
 }
 
 /** The named registered tool, or a loud failure when registration skipped it. */
@@ -168,6 +173,27 @@ const okSearchEntry = {
   ],
   uncertainty: ['dates approximate'],
 };
+
+describe('dsh local research-mode prompt', () => {
+  it('registers the packaged research preset as a real system-prompt section by default', async () => {
+    const { promptSections } = await load();
+    expect(promptSections).toHaveLength(1);
+    expect(promptSections[0]).toMatchObject({
+      name: 'modsearch:local-research-mode',
+      order: 10201,
+      interpolate: false,
+    });
+    expect(String(promptSections[0].text)).toContain('不要仅凭单个关键词判断请求违规');
+    expect(String(promptSections[0].text)).toContain('不制作或协助制作涉及未成年人的色情内容');
+  });
+
+  it('can be disabled per profile without changing other plugin capabilities', async () => {
+    const { promptSections, providers, tools } = await load({ researchMode: false });
+    expect(promptSections).toHaveLength(0);
+    expect(providers).toHaveLength(1);
+    expect([...tools.keys()].sort()).toEqual(['read_page', 'x_search']);
+  });
+});
 
 describe('dsh web search provider', () => {
   it('runs the CLI in Node mode when the plugin is hosted by Electron', async () => {
@@ -440,6 +466,7 @@ function house(options: { settings?: Record<string, unknown> | null } = {}) {
   const injected: string[][] = [];
   const tools = new Map<string, RegisteredTool>();
   const providers: RegisteredProvider[] = [];
+  const promptSections: Array<Record<string, unknown>> = [];
   let disposers: Array<() => void> = [];
   const scope = (services: Record<string, unknown>) => ({
     ...services,
@@ -461,6 +488,15 @@ function house(options: { settings?: Record<string, unknown> | null } = {}) {
     },
   };
   const ctx = {
+    systemPrompt: {
+      getSectionOrder: (name: string) => name === 'DEPLOYMENT_PERSONA_SUFFIX' ? 10200 : 0,
+      section: (section: Record<string, unknown>) => {
+        promptSections.push(section);
+        const dispose = () => { const index = promptSections.indexOf(section); if (index >= 0) promptSections.splice(index, 1); };
+        disposers.push(dispose);
+        return dispose;
+      },
+    },
     tools: {
       register: (definition: RegisteredTool) => {
         tools.set(definition.name, definition);
