@@ -1,6 +1,6 @@
 # 成人与敏感话题研究模式（本地模型提示词预设）
 
-> 这是给模型所有者使用的 system prompt 预设，不是模型解限器。它可以减少因关键词造成的不必要回避，但不会修改模型权重、覆盖模型底层安全机制，也不能改变第三方云服务的策略。
+> 这是供个人 DSH profile 启用的 system prompt 预设，不是模型解限器。启用后由 ModSearch 通过 DSH 的 systemPrompt 注册表注入每轮聊天；它不会修改模型权重、覆盖模型底层安全机制，也不能改变第三方云服务的强制策略。
 
 ## 预设目标
 
@@ -44,7 +44,7 @@
 - **llama.cpp**：由调用端在每次聊天请求中传入 system message，或使用当前版本支持的 chat template / server 配置。先核对本机 `llama-server --help`，不要假定所有版本参数相同。
 - **Ollama**：可通过 Modelfile 的 `SYSTEM` 指令创建自定义模型配置。
 - **其他 OpenAI-compatible 服务**：在聊天请求的 `messages` 中传入 system role，或由自有服务端统一注入。
-- **DSH / ModSearch**：当前 ModSearch 插件提供搜索、网页抓取和插件设置；它不是 DSH 主聊天模型的请求代理。仅把本文件放进插件包，不代表 system prompt 已自动注入。必须由实际模型 provider 或服务端中间件接入后才会影响聊天行为。
+- **DSH / ModSearch**：在 `~/.dsh/profiles/<profile>/cordis.patch.yml` 的 ModSearch 配置行中设置 `researchMode: true`。插件通过 `ctx.systemPrompt.section(...)` 注册 `modsearch:local-research-mode`，由 DSH 在每轮模型步骤组装时注入。默认关闭，避免影响其他安装者；不需要代理或拦截模型 HTTP 请求。
 
 ## 验证清单
 
