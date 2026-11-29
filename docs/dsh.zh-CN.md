@@ -20,6 +20,7 @@ ModSearch 是原生 dsh bundle。它保留 dsh 内置的 `web_search` 工具与�
 - npm bundle 仍通过 `dsh.bundle.patch` 声明配置层。
 - web 接缝仍通过 `ctx.web.registerSearchProvider(...)` 接收 provider。
 - 工具仍通过 `ctx.tools.register(...)` 注册。
+- DSH 的 `ctx.systemPrompt.section(...)` 可向每个模型步骤贡献真实的系统提示词段。
 - bundle 可以显示自己的设置卡片。从 0.1.6-alpha.2 起，它通过 `plugins.bundle.config` 插槽出现在「插件」面板里该 bundle 的页面上。更早的版本通过 `settings.plugin.item` 把它放在设置页里。
 
 dsh 仍是预览版本，每次升级后都应重新检查。下面的组合检查不调用模型，不需要 API key，也不消耗额度：
@@ -141,6 +142,7 @@ Tavily、Exa、Firecrawl、Keenable 的官方接口地址内置在 provider 代�
 | `xSearch` | `true` | 注册 `x_search`。 |
 | `readPage` | `true` | 注册 `read_page`。 |
 | `settingsCard` | `true` | 提供设置卡片与 `/modsearch/config` 路由。关掉后两者都不注册，浏览器那半边也随之停手。 |
+| `researchMode` | `false` | 向 DSH 主聊天模型每轮请求注入本地研究模式 system prompt。仅在个人 profile 中设为 `true` 时启用，不影响其他安装者。 |
 | `providerTimeoutMs` | `40000` | `web_search` provider 路径上单个引擎最多用多久（即 CLI 的 `--timeout`）。要明显小于 `providerDeadlineMs`，备用引擎才轮得到。 |
 | `providerDeadlineMs` | `55000` | `web_search` 整次运行最多用多久，所有引擎合计（即 CLI 的 `--deadline`）。应小于 dsh 的工具预算，自带搜索路由是 60 秒。 |
 
@@ -158,6 +160,18 @@ Tavily、Exa、Firecrawl、Keenable 的官方接口地址内置在 provider 代�
 ```
 
 修改 patch 后运行 `--dump-config`。dsh patch 行会整体替换目标行的 `config`，所以同一行需要保留的值必须全部重写。
+
+### 只在自己的 profile 启用研究模式
+
+在你实际启动的 profile（例如 `web`）的 `~/.dsh/profiles/web/cordis.patch.yml` 中，为 `modsearch` 配置增加 `researchMode: true`。不要把它写进公开 bundle 的默认 patch；这样只有你主动设置的 profile 会注入。该功能通过 DSH 的 `systemPrompt` 注册表贡献独立提示词段，不会覆盖 DSH 原有系统指令，也不会改写其他 profile。
+
+```yaml
+- id: modsearch
+  config:
+    researchMode: true
+```
+
+保存后重启 DSH。检查会话日志中的系统提示词来源是否出现 `modsearch:local-research-mode`；源码测试也会验证提示词文本确实注册，而不只是设置卡片显示已开启。
 
 ## 运行时验证
 
