@@ -855,10 +855,7 @@ function applyCardSettings(patch) {
       config.engines[target] = { ...config.engines[target], enabled: false };
     }
   }
-  if (patch?.keylessFetch !== undefined) {
-    if (!isPlainObject(patch.keylessFetch)) {
-      throw new Error('keylessFetch must be an object with firecrawl and/or keenable booleans');
-    }
+  if (isPlainObject(patch?.keylessFetch)) {
     for (const engine of ['firecrawl', 'keenable']) {
       const enabled = patch.keylessFetch[engine];
       if (enabled === undefined) continue;
