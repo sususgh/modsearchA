@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fix mobile touch dragging in the floating traffic monitor by preventing page-pan cancellation and preserving the widget subtree during active drags; the close control collapses to a reopenable compact icon.
+- Separate anonymous Firecrawl / Keenable page-fetch controls from provider-compatible API proxy/CDN base URLs in the DSH settings card, with independent persistence and regression tests.
+
 - Add a default-off personal open-discussion mode with a first-enable disclaimer and explicit consent; persist the choice locally and dynamically apply or withdraw its DSH system-prompt contribution without restarting. It discourages keyword-triggered refusals and supports evidence-based criticism and debate across political and social viewpoints. Enable it only in a personal profile with `researchMode: true`; it does not alter the public bundle default or override mandatory host/provider rules.
 - Verify consent-gated prompt activation, default-off behavior, persistence, and immediate withdrawal through DSH's `systemPrompt` registry.
 
