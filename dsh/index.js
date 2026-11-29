@@ -60,9 +60,9 @@ export const name = 'modsearch';
 export const inject = ['tools', 'web', 'systemPrompt'];
 
 export function apply(ctx, config = {}) {
-  if (config.researchMode === true) {
-    registerResearchPrompt(ctx);
-  }
+  // Register a live, persistent owner-controlled mode. Its provider returns an
+  // empty section until the user has explicitly accepted the disclaimer.
+  registerResearchPrompt(ctx);
   if (config.searchProvider !== false) {
     registerSearchProvider(ctx, config);
   }
@@ -138,11 +138,11 @@ function registerResearchPrompt(ctx) {
     console.error('[modsearch] research mode skipped: dsh systemPrompt service is unavailable');
     return;
   }
-  const text = readFileSync(
+  const promptText = readFileSync(
     new URL('../profiles/local-research-mode.system.txt', import.meta.url),
     'utf8',
   ).trim();
-  if (!text) {
+  if (!promptText) {
     console.error('[modsearch] research mode skipped: prompt file is empty');
     return;
   }
@@ -150,7 +150,15 @@ function registerResearchPrompt(ctx) {
   ctx.systemPrompt.section({
     name: 'modsearch:local-research-mode',
     order: suffixOrder + 1,
-    text,
+    text: () => {
+      try {
+        const mode = readModsearchConfig().localResearchMode;
+        return mode?.enabled === true && mode?.consentVersion === 1 ? promptText : '';
+      } catch (error) {
+        console.error(`[modsearch] research mode state unavailable: ${error}`);
+        return '';
+      }
+    },
     interpolate: false,
     replacement: 'The ModSearch local research-mode instructions have been updated.',
     retirement: 'The ModSearch local research-mode instructions are no longer active.',
@@ -696,6 +704,10 @@ function engineSummary(config = readModsearchConfig(), env = process.env) {
     engines,
     keyed: KEYED_ENGINES,
     models: MODEL_ENGINES,
+    localResearchMode: {
+      enabled: config.localResearchMode?.enabled === true && config.localResearchMode?.consentVersion === 1,
+      consentAccepted: config.localResearchMode?.consentVersion === 1,
+    },
   };
 }
 
@@ -709,6 +721,26 @@ function engineSummary(config = readModsearchConfig(), env = process.env) {
  * receives a key, so it must never be able to clear one by submitting the
  * blank field it was shown.
  */
+function applyLocalResearchModeSettings(patch) {
+  if (!isPlainObject(patch) || typeof patch.enabled !== 'boolean') {
+    throw new Error('localResearchMode.enabled must be a boolean');
+  }
+  const config = readModsearchConfig();
+  const previous = isPlainObject(config.localResearchMode) ? config.localResearchMode : {};
+  if (patch.enabled) {
+    if (patch.consentAccepted !== true) {
+      throw new Error('explicit disclaimer consent is required before enabling local research mode');
+    }
+    config.localResearchMode = { enabled: true, consentVersion: 1 };
+  } else {
+    config.localResearchMode = {
+      enabled: false,
+      ...(previous.consentVersion === 1 ? { consentVersion: 1 } : {}),
+    };
+  }
+  writeConfigFile(config);
+}
+
 function applyCardSettings(patch) {
   const config = readModsearchConfig();
   if (patch?.engine !== undefined) {
@@ -1087,7 +1119,11 @@ function registerConfigRoute(ctx) {
           }
           chunks.push(chunk);
         }
-        applyCardSettings(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const patch = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        applyCardSettings(patch);
+        if (patch?.localResearchMode !== undefined) {
+          applyLocalResearchModeSettings(patch.localResearchMode);
+        }
         // The cached verdict was about the file this save just rewrote. Serving
         // it for another minute would tell the card an engine is still unset
         // right after the key that sets it was stored.
