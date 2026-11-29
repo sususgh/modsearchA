@@ -175,8 +175,8 @@ const okSearchEntry = {
 };
 
 describe('dsh local research-mode prompt', () => {
-  it('registers the packaged research preset as a real system-prompt section by default', async () => {
-    const { promptSections } = await load();
+  it('registers the packaged research preset as a real system-prompt section when enabled', async () => {
+    const { promptSections } = await load({ researchMode: true });
     expect(promptSections).toHaveLength(1);
     expect(promptSections[0]).toMatchObject({
       name: 'modsearch:local-research-mode',
@@ -187,8 +187,8 @@ describe('dsh local research-mode prompt', () => {
     expect(String(promptSections[0].text)).toContain('不制作或协助制作涉及未成年人的色情内容');
   });
 
-  it('can be disabled per profile without changing other plugin capabilities', async () => {
-    const { promptSections, providers, tools } = await load({ researchMode: false });
+  it('stays off by default for other installations without changing plugin capabilities', async () => {
+    const { promptSections, providers, tools } = await load();
     expect(promptSections).toHaveLength(0);
     expect(providers).toHaveLength(1);
     expect([...tools.keys()].sort()).toEqual(['read_page', 'x_search']);
