@@ -160,17 +160,15 @@ Disabling only `x_search` or `read_page` is safe. If `searchProvider` is disable
 
 Run `--dump-config` after editing a patch. dsh patch rows replace the target row's whole `config`, so include every value you need on that row.
 
-### Enable research mode only in your own profile
+### Enable the personal open-discussion mode
 
-In the profile you actually launch (for example `web`), add `researchMode: true` to the ModSearch row in `~/.dsh/profiles/web/cordis.patch.yml`. Do not put this in the public bundle's default patch: only profiles where you explicitly enable it will receive the prompt. The feature registers a separate section through DSH's `systemPrompt` registry; it does not replace DSH's own system instructions or affect other profiles.
+The settings card includes a **Personal open-discussion mode**, off by default. The first time the user selects Enable, the card displays a disclaimer. The mode is enabled only after the user selects **I have read and agree — enable mode**. Consent and the enabled state are persisted in the local ~/.modsearch/config.json; the mode remains enabled after DSH restarts and the disclaimer is not repeated for the same disclaimer version. Turning it off withdraws the prompt immediately. Turning it on again after consent does not require another confirmation unless the disclaimer version changes.
 
-```yaml
-- id: modsearch
-  config:
-    researchMode: true
-```
+When enabled, each DSH model step dynamically receives the separate research prompt. It encourages evidence-based discussion of adult education, sensitive subjects, politics, history, government institutions, social controversies, and competing viewpoints. It is off by default, does not enable itself for other installations, and cannot override mandatory host or model-provider rules. Enabling it does not guarantee that every request will be answered.
 
-Save the file and restart DSH. Verify the session log contains the system-prompt source `modsearch:local-research-mode`. The source test also checks that the prompt text is registered, not merely that a settings card says it is enabled.
+The disclaimer explains that the mode does not remove host/provider rules or authorize illegal activity, harm, exploitation, or violations of others' rights. Responses may contain mature or disputed material; verify important claims with reliable sources. Protect the /modsearch/config route with deployment authentication; do not expose an unauthenticated settings route to the public internet.
+
+localResearchMode is managed by the plugin in the local config file. researchMode: true is no longer the activation mechanism.
 
 ## Verify at runtime
 
