@@ -730,7 +730,509 @@ describe('dsh settings card route', () => {
     );
   });
 
+  it('stores free page-fetch switches independently from API/CDN endpoint overrides', async () => {
+    await withConfig(
+      {
+        engine: '',
+        engines: {
+          firecrawl: { baseURL: 'https://edge.example/firecrawl', keylessFetch: false },
+          keenable: { baseURL: 'https://edge.example/keenable' },
+        },
+      },
+      async (handler, file) => {
+        const { status } = await callRoute(
+          handler,
+          postOf({ keylessFetch: { firecrawl: true, keenable: false } }),
+        );
+        expect(status).toBe(200);
+        const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        expect(saved.engines.firecrawl).toEqual({ baseURL: 'https://edge.example/firecrawl' });
+        expect(saved.engines.keenable).toEqual({ baseURL: 'https://edge.example/keenable', keylessFetch: false });
+      },
+    );
+  });
+
   it('leaves every setting the card does not own exactly as it was', async () => {
+    // bin, allowPrivateNetwork and cooldown remain CLI-only. keylessFetch is
+    // accepted only through its dedicated per-engine boolean map, never as a
+    // loose top-level scalar or alongside an endpoint edit.
+    const before = {
+      engine: 'tavily',
+      cooldown: 'off',
+      allowPrivateNetwork: true,
+      engines: {
+        tavily: { apiKey: 'tvly-secret', bin: '/opt/tavily' },
+        'antigravity-cli': { bin: '/opt/agy' },
+        firecrawl: { keylessFetch: false },
+      },
+    };
+    await withConfig(before, async (handler, file) => {
+      const { status } = await callRoute(
+        handler,
+        postOf({
+          engine: 'exa',
+          target: 'tavily',
+          apiKey: '',
+          baseURL: 'https://gw.example',
+          bin: '/tmp/evil',
+          allowPrivateNetwork: true,
+          cooldown: 'off',
+          keylessFetch: true,
+        }),
+      );
+      expect(status).toBe(200);
+      const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
+      expect(saved.cooldown).toBe('off');
+      expect(saved.allowPrivateNetwork).toBe(true);
+      expect(saved.engines['antigravity-cli']).toEqual({ bin: '/opt/agy' });
+      expect(saved.engines.firecrawl).toEqual({ keylessFetch: false });
+      expect(saved.engines.tavily).toEqual({
+        apiKey: 'tvly-secret',
+        bin: '/opt/tavily',
+        baseURL: 'https://gw.example',
+      });
+      // Only the two things the card owns moved.
+      expect(saved.engine).toBe('exa');
+    });
+  });
+
+  it('leaves an engine the card never showed exactly as the file had it', async () => {
+    // The card's chain lists only the search engines doctor found ready here,
+    // so an engine this machine cannot run has no row, and neither has `local`,
+    // which fetches pages rather than searching. Their stored `enabled: false`
+    // must survive a save that was about something else: out of sight is not
+    // the same as given up.
+    const before = {
+      engine: '',
+      engines: {
+        tavily: { apiKey: 'tvly-secret' },
+        exa: { apiKey: 'exa-secret', enabled: false, baseURL: 'https://exa.example' },
+        local: { enabled: false },
+      },
+    };
+    await withConfig(before, async (handler, file) => {
+      const { status } = await callRoute(handler, postOf({ enabled: { tavily: false } }));
+      expect(status).toBe(200);
+      const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
+      expect(saved.engines.exa).toEqual(before.engines.exa);
+      expect(saved.engines.local).toEqual(before.engines.local);
+      expect(saved.engines.tavily).toEqual({ apiKey: 'tvly-secret', enabled: false });
+    });
+  });
+
+  it('keeps an unknown top-level key rather than migrating the file underneath a save', async () => {
+    await withConfig(
+      { engine: '', proxy: 'http://127.0.0.1:7890', engines: { agy: { bin: '/opt/agy' } } },
+      async (handler, file) => {
+        await callRoute(handler, postOf({ target: 'antigravity-cli', model: 'gemini-3-pro' }));
+        const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        expect(saved.proxy).toBe('http://127.0.0.1:7890');
+        // The alias entry already holds this engine's settings, so the model
+        // lands there instead of in a second entry the CLI would never read.
+        expect(saved.engines.agy).toEqual({ bin: '/opt/agy', model: 'gemini-3-pro' });
+        expect(saved.engines['antigravity-cli']).toBeUndefined();
+      },
+    );
+  });
+
+  it('writes only the engine it was given, never the one before it', async () => {
+    await withConfig(
+      {
+        engine: 'tavily',
+        engines: {
+          tavily: { apiKey: 'tvly-a', baseURL: 'https://a.example' },
+          exa: { apiKey: 'exa-b' },
+        },
+      },
+      async (handler, file) => {
+        await callRoute(handler, postOf({ engine: 'exa', target: 'exa', apiKey: 'exa-c' }));
+        const saved = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        expect(saved.engine).toBe('exa');
+        expect(saved.engines.exa).toEqual({ apiKey: 'exa-c' });
+        expect(saved.engines.tavily).toEqual({
+          apiKey: 'tvly-a',
+          baseURL: 'https://a.example',
+        });
+      },
+    );
+  });
+
+  it('removes a cleared endpoint override instead of writing an official default', async () => {
+    await withConfig(
+      {
+        engine: 'tavily',
+        engines: { tavily: { apiKey: 'tvly-secret', baseURL: 'https://gw.example' } },
+      },
+      async (handler, file) => {
+        const { status } = await callRoute(
+          handler,
+          postOf({ target: 'tavily', apiKey: '', baseURL: '' }),
+        );
+        expect(status).toBe(200);
+        const savedText = fs.readFileSync(file, 'utf-8');
+        const saved = JSON.parse(savedText);
+        expect(saved.engines.tavily).toEqual({ apiKey: 'tvly-secret' });
+        expect(savedText).not.toContain('api.tavily.com');
+      },
+    );
+  });
+
+  it('refuses a base URL that is not http(s), the same rule the CLI applies', async () => {
+    await withConfig({ engine: '', engines: {} }, async (handler, file) => {
+      const before = fs.readFileSync(file, 'utf-8');
+      const { status, body } = await callRoute(
+        handler,
+        postOf({ target: 'tavily', baseURL: 'javascript:alert(1)' }),
+      );
+      expect(status).toBe(400);
+      expect(String(body.error)).toContain('http');
+      expect(fs.readFileSync(file, 'utf-8')).toBe(before);
+    });
+  });
+
+  it('refuses a key for an engine that has nowhere to put one', async () => {
+    await withConfig({ engine: '', engines: {} }, async (handler, file) => {
+      const before = fs.readFileSync(file, 'utf-8');
+      const { status, body } = await callRoute(
+        handler,
+        postOf({ target: 'grok-cli', apiKey: 'xai-secret' }),
+      );
+      expect(status).toBe(400);
+      expect(String(body.error)).toContain('grok-cli');
+      expect(fs.readFileSync(file, 'utf-8')).toBe(before);
+    });
+  });
+
+  it('refuses an engine name it does not know', async () => {
+    await withConfig({ engine: '' }, async (handler) => {
+      expect((await callRoute(handler, postOf({ engine: 'nope' }))).status).toBe(400);
+      expect((await callRoute(handler, postOf({ target: 'nope' }))).status).toBe(400);
+    });
+  });
+
+  it.each([
+    { host: 'dsh.example.com', origin: 'https://dsh.example.com' },
+    { host: '192.168.1.10:3080', origin: 'http://192.168.1.10:3080' },
+    { host: '127.0.0.1:3080', origin: 'https://dsh.example.com' },
+    { host: 'dsh.example.com' },
+    {
+      host: '127.0.0.1:3080',
+      origin: 'https://dsh.example.com',
+      'sec-fetch-site': 'cross-site',
+    },
+  ])('reads and saves settings without a plugin host/origin policy: %j', async (headers) => {
+    await withConfig(
+      { engine: 'tavily', engines: { tavily: { apiKey: 'tvly-secret' } } },
+      async (handler, file) => {
+        const read = await callRoute(handler, {
+          method: 'GET',
+          url: '/modsearch/config',
+          headers,
+        });
+        expect(read.status).toBe(200);
+        expect(read.body.engine).toBe('tavily');
+        expect(JSON.stringify(read.body)).not.toContain('tvly-secret');
+
+        const write = await callRoute(handler, {
+          ...postOf({ engine: 'exa' }),
+          headers,
+        });
+        expect(write.status).toBe(200);
+        expect(write.body.engine).toBe('exa');
+        expect(JSON.stringify(write.body)).not.toContain('tvly-secret');
+        expect(JSON.parse(fs.readFileSync(file, 'utf-8'))).toEqual({
+          engine: 'exa',
+          engines: { tavily: { apiKey: 'tvly-secret' } },
+        });
+      },
+    );
+  });
+
+  it('reports a broken config instead of treating it as empty', async () => {
+    await withConfig('{ this is not json', async (handler, file) => {
+      const read = await callRoute(handler, { method: 'GET', url: '/modsearch/config' });
+      expect(read.status).toBe(409);
+      expect(String(read.body.error)).toContain('JSON');
+      const write = await callRoute(handler, postOf({ target: 'tavily', apiKey: 'x' }));
+      expect(write.status).toBe(400);
+      expect(fs.readFileSync(file, 'utf-8')).toBe('{ this is not json');
+    });
+  });
+
+  it('refuses to write through a symlinked config file', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'modsearch-home-'));
+    created.push(home);
+    const real = path.join(home, 'real.json');
+    const file = path.join(home, '.modsearch', 'config.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(real, JSON.stringify({ engine: 'tavily' }));
+    fs.symlinkSync(real, file);
+    const realHome = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+    try {
+      // @ts-expect-error untyped on purpose
+      const plugin = (await import('../dsh/index.js')) as {
+        apply: (ctx: unknown, config?: Record<string, unknown>) => void;
+      };
+      const stage = house();
+      plugin.apply(stage.ctx as never, {});
+      const { status, body } = await callRoute(
+        stage.routes['modsearch-config'],
+        postOf({ target: 'tavily', apiKey: 'tvly-x' }),
+      );
+      expect(status).toBe(400);
+      expect(String(body.error)).toContain('symlink');
+      expect(JSON.parse(fs.readFileSync(real, 'utf-8'))).toEqual({ engine: 'tavily' });
+    } finally {
+      process.env.HOME = realHome.HOME;
+      process.env.USERPROFILE = realHome.USERPROFILE;
+    }
+  });
+
+  it('writes with the same 0600 mode the CLI uses', async () => {
+    await withConfig({ engine: '' }, async (handler, file) => {
+      fs.chmodSync(file, 0o644);
+      await callRoute(handler, postOf({ target: 'tavily', apiKey: 'tvly-x' }));
+      if (process.platform !== 'win32') {
+        expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+      }
+    });
+  });
+
+  it('reads an environment key as present without ever echoing it', async () => {
+    process.env.TAVILY_API_KEY = 'tvly-from-env';
+    try {
+      await withConfig({ engine: '', engines: {} }, async (handler) => {
+        const { body } = await callRoute(handler, { method: 'GET', url: '/modsearch/config' });
+        expect(JSON.stringify(body)).not.toContain('tvly-from-env');
+        const engines = body.engines as Record<string, { hasKey: boolean; keySource: string }>;
+        expect(engines.tavily.hasKey).toBe(true);
+        expect(engines.tavily.keySource).toBe('env');
+      });
+    } finally {
+      delete process.env.TAVILY_API_KEY;
+    }
+  });
+
+  it('reports engine readiness from doctor, and says nothing rather than guessing', async () => {
+    fakeCli(`
+      if (process.argv[2] !== 'doctor' || process.argv[3] !== '--json') {
+        process.exit(9);
+      }
+      console.log(JSON.stringify({
+        roles: [
+          {
+            role: 'search',
+            candidates: [
+              { engine: 'firecrawl', ready: true, reason: 'keyless', keySource: null },
+              { engine: 'tavily', ready: false, reason: 'no API key', keySource: null },
+            ],
+          },
+          {
+            role: 'social',
+            candidates: [{ engine: 'grok-cli', ready: false, reason: 'binary not found' }],
+          },
+        ],
+      }));
+    `);
+    await withConfig({ engine: '' }, async (handler) => {
+      const { body } = await callRoute(handler, {
+        method: 'GET',
+        url: '/modsearch/config?doctor=1',
+      });
+      const readiness = body.readiness as Array<Record<string, unknown>>;
+      expect(readiness).toContainEqual(
+        expect.objectContaining({ engine: 'firecrawl', ready: true }),
+      );
+      expect(readiness).toContainEqual(
+        expect.objectContaining({ engine: 'tavily', ready: false, keySource: null }),
+      );
+      expect(readiness).toContainEqual(
+        expect.objectContaining({ engine: 'grok-cli', ready: false }),
+      );
+    });
+
+    fakeCli(`process.stderr.write('doctor exploded'); process.exit(1)`);
+    await withConfig({ engine: '' }, async (handler) => {
+      const { status, body } = await callRoute(handler, {
+        method: 'GET',
+        url: '/modsearch/config?doctor=1',
+      });
+      // A failed probe must not fail the card: the readiness section simply
+      // has nothing to show.
+      expect(status).toBe(200);
+      expect(body.readiness).toBe(null);
+    });
+  });
+
+  it('forgets the cached doctor verdict once a save has rewritten the config', async () => {
+    // The probe costs a process start, so its answer is cached for a minute.
+    // That minute is exactly when a user saves the key that makes an engine
+    // ready, and a stale verdict would tell the card the engine is still unset.
+    fakeCli(`
+      const fs = require('fs');
+      const path = require('path');
+      const counter = path.join(__dirname, 'calls');
+      const calls = (fs.existsSync(counter) ? Number(fs.readFileSync(counter, 'utf-8')) : 0) + 1;
+      fs.writeFileSync(counter, String(calls));
+      console.log(JSON.stringify({
+        roles: [{
+          role: 'search',
+          candidates: [{ engine: 'tavily', ready: calls > 1, reason: 'probe ' + calls, keySource: null }],
+        }],
+      }));
+    `);
+    await withConfig({ engine: '' }, async (handler) => {
+      const probe = { method: 'GET', url: '/modsearch/config?doctor=1' };
+      const first = await callRoute(handler, probe);
+      expect(first.body.readiness).toContainEqual(
+        expect.objectContaining({ engine: 'tavily', ready: false }),
+      );
+      // Second read inside the window: the same answer, without paying again.
+      const cached = await callRoute(handler, probe);
+      expect(cached.body.readiness).toEqual(first.body.readiness);
+
+      await callRoute(handler, postOf({ target: 'tavily', apiKey: 'tvly-new' }));
+      const after = await callRoute(handler, probe);
+      expect(after.body.readiness).toContainEqual(
+        expect.objectContaining({ engine: 'tavily', ready: true }),
+      );
+    });
+  });
+
+  it('serves the settings namespace the card is keyed by', async () => {
+    await withConfig({ engine: '' }, async (_handler, _file, stage) => {
+      expect(stage.namespaces).toHaveLength(1);
+      expect(stage.namespaces[0].ns).toBe('modsearch');
+      const schema = stage.namespaces[0].schema;
+      expect(schema(undefined)).toEqual({});
+      expect(schema({ kept: 1 })).toEqual({ kept: 1 });
+      expect(schema.toJSON()).toEqual({
+        uid: 0,
+        refs: { 0: { type: 'object', meta: { default: {} }, dict: {} } },
+      });
+      expect(stage.injected).toContainEqual(['webServer']);
+      expect(stage.injected).toContainEqual(['settings']);
+    });
+  });
+
+  it('serves no namespace on dsh 0.1.7, which dropped the registry, and logs nothing', async () => {
+    // 0.1.7's settings service only projects volatile Config fields, and the
+    // card has been keyed by package name since 0.1.6-alpha.2. Calling the
+    // removed register put a TypeError in every harness log.
+    // @ts-expect-error untyped on purpose
+    const plugin = (await import('../dsh/index.js')) as {
+      apply: (ctx: unknown, config?: Record<string, unknown>) => void;
+    };
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const stage = house({ settings: { describe: () => [], configure: () => () => {} } });
+      plugin.apply(stage.ctx as never, {});
+      expect(stage.injected).toContainEqual(['settings']);
+      expect(stage.routes['modsearch-config']).toBeDefined();
+      expect([...stage.tools.keys()].sort()).toEqual(['read_page', 'x_search']);
+      expect(stage.providers).toHaveLength(1);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('keeps search and both tools on a host that serves no settings service', async () => {
+    // The settings service is optional: a profile may leave it out, and the
+    // scoped inject then never runs. Nothing else may hang on it.
+    // @ts-expect-error untyped on purpose
+    const plugin = (await import('../dsh/index.js')) as {
+      apply: (ctx: unknown, config?: Record<string, unknown>) => void;
+    };
+    const stage = house({ settings: null });
+    plugin.apply(stage.ctx as never, {});
+    expect(stage.injected).toContainEqual(['settings']);
+    expect(stage.namespaces).toEqual([]);
+    expect(stage.routes['modsearch-config']).toBeDefined();
+    expect([...stage.tools.keys()].sort()).toEqual(['read_page', 'x_search']);
+    expect(stage.providers).toHaveLength(1);
+  });
+
+  it('takes the route down with the plugin, so switching it back on serves it again', async () => {
+    // The Plugins page switches a bundle off and on without restarting dsh.
+    // A route left behind kept reading and writing the config file for a
+    // plugin that was off, and made the next registration a duplicate.
+    // @ts-expect-error untyped on purpose
+    const plugin = (await import('../dsh/index.js')) as {
+      apply: (ctx: unknown, config?: Record<string, unknown>) => void;
+    };
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const stage = house();
+      plugin.apply(stage.ctx as never, {});
+      expect(stage.routes['modsearch-config']).toBeDefined();
+      stage.unload();
+      expect(stage.routes['modsearch-config']).toBeUndefined();
+      plugin.apply(stage.ctx as never, {});
+      expect(stage.routes['modsearch-config']).toBeDefined();
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('registers neither the route nor the namespace when the card is switched off', async () => {
+    await withConfig(
+      { engine: '' },
+      async (handler, _file, stage) => {
+        // No route means dsh answers 404, which is how the browser half knows
+        // to stand down instead of rendering a broken card.
+        expect(handler).toBeUndefined();
+        expect(stage.namespaces).toEqual([]);
+      },
+      { settingsCard: false },
+    );
+  });
+});
+
+describe('dsh plugin config switches', () => {
+  it('registers nothing when every surface is switched off', async () => {
+    const { tools, providers } = await load({
+      searchProvider: false,
+      xSearch: false,
+      readPage: false,
+    });
+    expect(tools.size).toBe(0);
+    expect(providers).toHaveLength(0);
+  });
+
+  it('stays a tools-only plugin when the web seam surface moved', async () => {
+    // @ts-expect-error untyped on purpose
+    const plugin = (await import('../dsh/index.js')) as {
+      apply: (ctx: unknown, config?: Record<string, unknown>) => void;
+    };
+    const tools = new Map<string, RegisteredTool>();
+    plugin.apply(
+      {
+        tools: {
+          register: (definition: RegisteredTool) => {
+            tools.set(definition.name, definition);
+          },
+        },
+        web: {},
+      } as never,
+      {},
+    );
+    expect([...tools.keys()].sort()).toEqual(['read_page', 'x_search']);
+  });
+
+  it('keeps search, x_search and read_page on a host with no scoped injects at all', async () => {
+    // Headless profiles have neither webServer nor settings, and older hosts
+    // have no ctx.inject to hang them on. The settings card is the only thing
+    // that may go missing there.
+    const { tools, providers } = await load();
+    expect([...tools.keys()].sort()).toEqual(['read_page', 'x_search']);
+    expect(providers).toHaveLength(1);
+  });
+});
+
     // bin, allowPrivateNetwork, cooldown and keylessFetch are CLI-only on
     // purpose. A card save must be unable to touch them, including the ones
     // sitting on the very engine being edited.
