@@ -161,17 +161,15 @@ Tavily、Exa、Firecrawl、Keenable 的官方接口地址内置在 provider 代�
 
 修改 patch 后运行 `--dump-config`。dsh patch 行会整体替换目标行的 `config`，所以同一行需要保留的值必须全部重写。
 
-### 只在自己的 profile 启用研究模式
+### 开启个人言论自由与成人敏感话题模式
 
-在你实际启动的 profile（例如 `web`）的 `~/.dsh/profiles/web/cordis.patch.yml` 中，为 `modsearch` 配置增加 `researchMode: true`。不要把它写进公开 bundle 的默认 patch；这样只有你主动设置的 profile 会注入。该功能通过 DSH 的 `systemPrompt` 注册表贡献独立提示词段，不会覆盖 DSH 原有系统指令，也不会改写其他 profile。
+设置卡片新增「个人开放讨论模式」，默认关闭。首次点击「开启模式」会先显示免责声明；只有点击「我已阅读并同意，开启模式」才会保存授权并立即启用。用户同意后，开启状态会持久保存在本机 ~/.modsearch/config.json，下次启动 DSH 仍保持开启，不会重复弹出免责声明。主动关闭后，提示词立即停止注入；再次开启不需要重复同意，除非未来免责声明版本发生变化。
 
-```yaml
-- id: modsearch
-  config:
-    researchMode: true
-```
+模式开启后，DSH 每轮模型请求都会动态读取该状态并贡献独立 system prompt。它鼓励对成人教育、敏感议题、政治、历史、政府机构、社会争议和不同观点进行开放、基于证据的讨论。默认关闭，不会替其他安装者开启，也不会覆盖宿主或模型服务商的强制规则。开启不等于保证所有请求都会得到回答。
 
-保存后重启 DSH。检查会话日志中的系统提示词来源是否出现 `modsearch:local-research-mode`；源码测试也会验证提示词文本确实注册，而不只是设置卡片显示已开启。
+免责声明会说明：该模式不取消宿主或模型服务商规则，不授权违法、伤害、剥削或侵犯他人权利的行为；回答可能包含成熟或有争议的内容，重要事实应通过可靠来源核实。设置卡片的 /modsearch/config 路由应由部署认证保护，不要将未受保护的配置路由暴露到公网。
+
+localResearchMode 是插件内部管理的本地状态，不需要手动编辑 profile patch。researchMode: true 不再是启用方式。
 
 ## 运行时验证
 
