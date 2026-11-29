@@ -129,9 +129,9 @@ export function apply(ctx, config = {}) {
 }
 
 /**
- * Add the owner-controlled research preset to every model step in this DSH
- * agent scope. This is a real system-prompt contribution, not a tool hint.
- * The preset is opt-out per profile and never replaces DSH's own instructions.
+ * Register the owner-controlled research preset as a live system-prompt
+ * contribution. It remains empty unless the local user has accepted the
+ * disclaimer and enabled it; it never replaces DSH's own instructions.
  */
 function registerResearchPrompt(ctx) {
   if (typeof ctx.systemPrompt?.section !== 'function') {
