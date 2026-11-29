@@ -60,7 +60,7 @@ export const name = 'modsearch';
 export const inject = ['tools', 'web', 'systemPrompt'];
 
 export function apply(ctx, config = {}) {
-  if (config.researchMode !== false) {
+  if (config.researchMode === true) {
     registerResearchPrompt(ctx);
   }
   if (config.searchProvider !== false) {
