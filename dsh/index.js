@@ -690,6 +690,7 @@ function engineSummary(config = readModsearchConfig(), env = process.env) {
       model: typeof fromEnv.model === 'string' ? fromEnv.model : typeof fromFile.model === 'string' ? fromFile.model : '',
       hasKey: envKey || fileKey,
       enabled: coerceBoolean(fromFile.enabled) !== false,
+      ...(name === 'firecrawl' || name === 'keenable' ? { keylessFetch: fromFile.keylessFetch !== false } : {}),
       // An environment key wins over a file key at run time, so a card that
       // reported the file's would explain the wrong thing when a save appears
       // to change nothing.
