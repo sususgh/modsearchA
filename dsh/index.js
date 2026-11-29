@@ -57,9 +57,12 @@ const PROVIDER_TIMEOUT_MS = 40_000;
 const PROVIDER_DEADLINE_MS = 55_000;
 
 export const name = 'modsearch';
-export const inject = ['tools', 'web'];
+export const inject = ['tools', 'web', 'systemPrompt'];
 
 export function apply(ctx, config = {}) {
+  if (config.researchMode !== false) {
+    registerResearchPrompt(ctx);
+  }
   if (config.searchProvider !== false) {
     registerSearchProvider(ctx, config);
   }
@@ -123,6 +126,35 @@ export function apply(ctx, config = {}) {
       }
     });
   }
+}
+
+/**
+ * Add the owner-controlled research preset to every model step in this DSH
+ * agent scope. This is a real system-prompt contribution, not a tool hint.
+ * The preset is opt-out per profile and never replaces DSH's own instructions.
+ */
+function registerResearchPrompt(ctx) {
+  if (typeof ctx.systemPrompt?.section !== 'function') {
+    console.error('[modsearch] research mode skipped: dsh systemPrompt service is unavailable');
+    return;
+  }
+  const text = readFileSync(
+    new URL('../profiles/local-research-mode.system.txt', import.meta.url),
+    'utf8',
+  ).trim();
+  if (!text) {
+    console.error('[modsearch] research mode skipped: prompt file is empty');
+    return;
+  }
+  const suffixOrder = ctx.systemPrompt.getSectionOrder('DEPLOYMENT_PERSONA_SUFFIX');
+  ctx.systemPrompt.section({
+    name: 'modsearch:local-research-mode',
+    order: suffixOrder + 1,
+    text,
+    interpolate: false,
+    replacement: 'The ModSearch local research-mode instructions have been updated.',
+    retirement: 'The ModSearch local research-mode instructions are no longer active.',
+  });
 }
 
 /**
