@@ -734,9 +734,9 @@ describe('dsh settings card route', () => {
     await withConfig(
       { engines: { firecrawl: { baseURL: 'https://edge.example', keylessFetch: false }, keenable: {} } },
       async (handler) => {
-        const { status, body } = await callRoute(handler, getOf('/modsearch/config'));
+        const { status, body } = await callRoute(handler, { method: 'GET', url: '/modsearch/config' });
         expect(status).toBe(200);
-        const summary = JSON.parse(body);
+        const summary = body as { engines: Record<string, { baseURL?: string; keylessFetch?: boolean }> };
         expect(summary.engines.firecrawl).toMatchObject({ baseURL: 'https://edge.example', keylessFetch: false });
         expect(summary.engines.keenable.keylessFetch).toBe(true);
       },
