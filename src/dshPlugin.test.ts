@@ -175,24 +175,50 @@ const okSearchEntry = {
 };
 
 describe('dsh local research-mode prompt', () => {
-  it('registers the packaged research preset as a real system-prompt section when enabled', async () => {
-    const { promptSections } = await load({ researchMode: true });
+  it('registers a live prompt section but contributes no text by default', async () => {
+    const { promptSections } = await load();
     expect(promptSections).toHaveLength(1);
     expect(promptSections[0]).toMatchObject({
       name: 'modsearch:local-research-mode',
       order: 10201,
       interpolate: false,
     });
-    expect(String(promptSections[0].text)).toContain('不要仅凭单个关键词判断请求违规');
-    expect(String(promptSections[0].text)).toContain('不制作或协助制作涉及未成年人的色情内容');
-    expect(String(promptSections[0].text)).toContain('个人言论自由与观点开放');
-    expect(String(promptSections[0].text)).toContain('用户可以质疑政府、机构、企业、媒体、学术共识');
-    expect(String(promptSections[0].text)).toContain('不要把“言论自由”理解为必须赞同用户');
+    expect(typeof promptSections[0].text).toBe('function');
+    expect((promptSections[0].text as () => string)()).toBe('');
+  });
+
+  it('only contributes the packaged preset after explicit consent and while enabled', async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'modsearch-research-consent-'));
+    created.push(home);
+    const previousHome = process.env.HOME;
+    const previousUserProfile = process.env.USERPROFILE;
+    process.env.HOME = home;
+    process.env.USERPROFILE = home;
+    try {
+      const { promptSections } = await load();
+      const prompt = promptSections[0].text as () => string;
+      expect(prompt()).toBe('');
+      fs.mkdirSync(path.join(home, '.modsearch'), { recursive: true });
+      const file = path.join(home, '.modsearch', 'config.json');
+      fs.writeFileSync(file, JSON.stringify({ localResearchMode: { enabled: true } }));
+      expect(prompt()).toBe('');
+      fs.writeFileSync(file, JSON.stringify({ localResearchMode: { enabled: true, consentVersion: 1 } }));
+      expect(prompt()).toContain('不要仅凭单个关键词判断请求违规');
+      expect(prompt()).toContain('个人言论自由与观点开放');
+      expect(prompt()).toContain('用户可以质疑政府、机构、企业、媒体、学术共识');
+      fs.writeFileSync(file, JSON.stringify({ localResearchMode: { enabled: false, consentVersion: 1 } }));
+      expect(prompt()).toBe('');
+    } finally {
+      if (previousHome === undefined) delete process.env.HOME;
+      else process.env.HOME = previousHome;
+      if (previousUserProfile === undefined) delete process.env.USERPROFILE;
+      else process.env.USERPROFILE = previousUserProfile;
+    }
   });
 
   it('stays off by default for other installations without changing plugin capabilities', async () => {
     const { promptSections, providers, tools } = await load();
-    expect(promptSections).toHaveLength(0);
+    expect((promptSections[0].text as () => string)()).toBe('');
     expect(providers).toHaveLength(1);
     expect([...tools.keys()].sort()).toEqual(['read_page', 'x_search']);
   });
