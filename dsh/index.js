@@ -853,6 +853,42 @@ function applyCardSettings(patch) {
       config.engines[target] = { ...config.engines[target], enabled: false };
     }
   }
+  if (patch?.keylessFetch !== undefined) {
+    if (!isPlainObject(patch.keylessFetch)) {
+      throw new Error('keylessFetch must be an object with firecrawl and/or keenable booleans');
+    }
+    for (const engine of ['firecrawl', 'keenable']) {
+      const enabled = patch.keylessFetch[engine];
+      if (enabled === undefined) continue;
+      if (typeof enabled !== 'boolean') {
+        throw new Error(`keylessFetch.${engine} must be a boolean`);
+      }
+      if (config.engines !== undefined && !isPlainObject(config.engines)) {
+        throw new Error('the "engines" section of the config file is not an object');
+      }
+      config.engines = { ...config.engines };
+      const holders = fileKeysFor(engine, config);
+      if (enabled) {
+        // The default is on. Remove every alias override so an older false
+        // value cannot remain effective after the user turns it back on.
+        for (const holder of holders) {
+          if (!isPlainObject(config.engines[holder])) {
+            throw new Error(`the "engines.${holder}" entry of the config file is not an object`);
+          }
+          const settings = { ...config.engines[holder] };
+          delete settings.keylessFetch;
+          if (Object.keys(settings).length === 0) delete config.engines[holder];
+          else config.engines[holder] = settings;
+        }
+      } else {
+        const target = holders.length > 0 ? holders[holders.length - 1] : engine;
+        if (config.engines[target] !== undefined && !isPlainObject(config.engines[target])) {
+          throw new Error(`the "engines.${target}" entry of the config file is not an object`);
+        }
+        config.engines[target] = { ...config.engines[target], keylessFetch: false };
+      }
+    }
+  }
   writeConfigFile(config);
 }
 
