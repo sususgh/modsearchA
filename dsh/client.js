@@ -100,6 +100,12 @@ window.__ModuleLoader__.load({
         retry: 'Retry',
         testApi: 'Test API connection',
         testingApi: 'Sending a real test request…',
+        researchTitle: 'Personal open-discussion mode',
+        researchDescription: 'Adult educational topics, sensitive subjects, political discussion and viewpoint diversity. Off by default; saved on this device account after consent.',
+        researchOn: 'Enabled', researchOff: 'Disabled', researchEnable: 'Enable', researchDisable: 'Disable',
+        researchDisclaimerTitle: 'Disclaimer and consent',
+        researchDisclaimer: 'This optional personal mode encourages open, evidence-based discussion of adult educational topics, sensitive subjects, politics, history and controversial viewpoints. It does not guarantee that every request will be answered, remove host or model-provider rules, or authorize illegal activity, harm, exploitation, or violations of others’ rights. Responses may contain mature or disputed material; verify important claims with reliable sources. Your choice is stored in the local ModSearch configuration.',
+        researchAccept: 'I have read and agree — enable mode', researchCancel: 'Cancel', researchSaving: 'Saving…', researchSaveFailed: 'Could not save this setting',
       },
       zh: {
         // 不叫「网页搜索」：dsh 自带一张「网页搜索（DeepSeek 搜索提供方）」卡片，
@@ -141,6 +147,12 @@ window.__ModuleLoader__.load({
         retry: '重试',
         testApi: '测试 API 连通性',
         testingApi: '正在发送真实 API 测试请求…',
+        researchTitle: '个人开放讨论模式',
+        researchDescription: '开放成人教育、敏感议题、政治讨论及不同观点。默认关闭；同意后保存在本机配置中。',
+        researchOn: '已开启', researchOff: '已关闭', researchEnable: '开启模式', researchDisable: '关闭模式',
+        researchDisclaimerTitle: '免责声明与使用确认',
+        researchDisclaimer: '此可选个人模式旨在支持成人教育、敏感议题、政治、历史及争议观点的开放、基于证据的讨论。它不保证每个请求都会得到回答，不会取消宿主或模型服务商的规则，也不授权违法活动、伤害、剥削或侵犯他人权利。回答可能包含成熟或有争议的内容；重要事实请通过可靠来源核实。你的选择会保存在本机 ModSearch 配置中。',
+        researchAccept: '我已阅读并同意，开启模式', researchCancel: '暂不开启', researchSaving: '正在保存…', researchSaveFailed: '设置保存失败',
       },
     };
 
@@ -534,6 +546,9 @@ window.__ModuleLoader__.load({
         var noteState = react.useState('');
         var usageState = react.useState(null);
         var testState = react.useState({ status: 'idle', message: '' });
+        var researchDialogState = react.useState(false);
+        var researchBusyState = react.useState(false);
+        var researchNoteState = react.useState('');
         // The page already heads the form with the plugin's title, so the form
         // is open from the start there: a collapsed block under that title
         // would ask for the same click twice.
@@ -643,6 +658,27 @@ window.__ModuleLoader__.load({
             ),
             key,
           );
+
+        var saveResearchMode = async (enabled, consentAccepted) => {
+          researchBusyState[1](true);
+          researchNoteState[1](t.researchSaving);
+          try {
+            const response = await fetch('/modsearch/config', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ localResearchMode: { enabled: enabled, consentAccepted: consentAccepted === true } }),
+            });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || t.researchSaveFailed);
+            summaryState[1](payload);
+            researchDialogState[1](false);
+            researchNoteState[1]('');
+          } catch (error) {
+            researchNoteState[1](noteFrom(error, t.researchSaveFailed));
+          } finally {
+            researchBusyState[1](false);
+          }
+        };
 
         var body = null;
         if (open) {
@@ -809,6 +845,88 @@ window.__ModuleLoader__.load({
             body = h(
               'div',
               null,
+              fieldRow(
+                t.researchTitle,
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '9px' } },
+                  h('div', { style: { fontSize: '13px', color: 'var(--dsw-alias-label-tertiary, inherit)' } }, t.researchDescription),
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+                    h('span', { role: 'status', style: { fontSize: '13px', fontWeight: 650, color: summary.localResearchMode?.enabled ? '#15966a' : 'var(--dsw-alias-label-tertiary, inherit)' } }, summary.localResearchMode?.enabled ? t.researchOn : t.researchOff),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        disabled: researchBusyState[0],
+                        onClick: () => {
+                          if (summary.localResearchMode?.enabled) {
+                            saveResearchMode(false, false);
+                          } else if (summary.localResearchMode?.consentAccepted) {
+                            saveResearchMode(true, true);
+                          } else {
+                            researchDialogState[1](true);
+                          }
+                        },
+                        style: {
+                          appearance: 'none', font: 'inherit', fontSize: '13px', lineHeight: 1.5,
+                          cursor: researchBusyState[0] ? 'wait' : 'pointer',
+                          border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,0.35))',
+                          borderRadius: '8px', padding: '6px 14px',
+                          background: 'var(--dsw-alias-bg-layer-3, rgba(127,127,127,0.08))', color: 'inherit',
+                          opacity: researchBusyState[0] ? 0.6 : 1,
+                        },
+                      },
+                      researchBusyState[0] ? t.researchSaving : summary.localResearchMode?.enabled ? t.researchDisable : t.researchEnable,
+                    ),
+                    researchNoteState[0] ? h('span', { role: 'status', style: { fontSize: '12px', color: 'var(--dsw-alias-label-tertiary, inherit)' } }, researchNoteState[0]) : null,
+                  ),
+                  researchDialogState[0]
+                    ? h(
+                        'div',
+                        {
+                          role: 'dialog',
+                          'aria-modal': 'true',
+                          'aria-labelledby': 'modsearch-research-disclaimer-title',
+                          style: {
+                            position: 'fixed', inset: 0, zIndex: 2147483000,
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            padding: '20px', background: 'rgba(0,0,0,.62)',
+                          },
+                        },
+                        h(
+                          'div',
+                          {
+                            style: {
+                              width: 'min(560px, 100%)', maxHeight: 'min(82vh, 720px)', overflowY: 'auto',
+                              padding: '22px', borderRadius: '16px',
+                              background: 'var(--dsw-alias-bg-layer-1, #fff)', color: 'var(--dsw-alias-label-primary, #222)',
+                              border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.35))',
+                              boxShadow: '0 20px 70px rgba(0,0,0,.35)',
+                            },
+                          },
+                          h('h3', { id: 'modsearch-research-disclaimer-title', style: { margin: '0 0 12px', fontSize: '18px' } }, t.researchDisclaimerTitle),
+                          h('p', { style: { margin: '0 0 18px', fontSize: '14px', lineHeight: 1.75, whiteSpace: 'normal' } }, t.researchDisclaimer),
+                          h(
+                            'div',
+                            { style: { display: 'flex', justifyContent: 'flex-end', gap: '9px', flexWrap: 'wrap' } },
+                            h('button', {
+                              type: 'button', disabled: researchBusyState[0], onClick: () => researchDialogState[1](false),
+                              style: { appearance: 'none', font: 'inherit', cursor: 'pointer', border: '1px solid var(--dsw-alias-border-l2, rgba(127,127,127,.35))', borderRadius: '9px', padding: '8px 14px', background: 'transparent', color: 'inherit' },
+                            }, t.researchCancel),
+                            h('button', {
+                              type: 'button', disabled: researchBusyState[0], onClick: () => saveResearchMode(true, true),
+                              style: { appearance: 'none', font: 'inherit', fontWeight: 650, cursor: 'pointer', border: '1px solid #4b9dca', borderRadius: '9px', padding: '8px 14px', background: '#4b9dca', color: '#fff', opacity: researchBusyState[0] ? .6 : 1 },
+                            }, researchBusyState[0] ? t.researchSaving : t.researchAccept),
+                          ),
+                        ),
+                      )
+                    : null,
+                ),
+                'research-mode',
+                t.researchTitle,
+              ),
               fieldRow(
                 t.engine,
                 h(
