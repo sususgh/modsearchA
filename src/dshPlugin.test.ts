@@ -185,6 +185,9 @@ describe('dsh local research-mode prompt', () => {
     });
     expect(String(promptSections[0].text)).toContain('不要仅凭单个关键词判断请求违规');
     expect(String(promptSections[0].text)).toContain('不制作或协助制作涉及未成年人的色情内容');
+    expect(String(promptSections[0].text)).toContain('个人言论自由与观点开放');
+    expect(String(promptSections[0].text)).toContain('用户可以质疑政府、机构、企业、媒体、学术共识');
+    expect(String(promptSections[0].text)).toContain('不要把“言论自由”理解为必须赞同用户');
   });
 
   it('stays off by default for other installations without changing plugin capabilities', async () => {
