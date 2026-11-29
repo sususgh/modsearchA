@@ -376,9 +376,10 @@ describe('a save carries only what the save is about', () => {
 
   it('saves anonymous page-fetch API switches separately from CDN-compatible endpoints', () => {
     const { nextDraft, savePayload } = card();
-    const draft = nextDraft(SUMMARY, 'tavily');
-    draft.keylessFetch.firecrawl = false;
-    draft.keylessFetch.keenable = false;
+    const draft = {
+      ...nextDraft(SUMMARY, 'tavily'),
+      keylessFetch: { firecrawl: false, keenable: false },
+    };
     const payload = savePayload(SUMMARY, draft);
     expect(payload).toEqual({ keylessFetch: { firecrawl: false, keenable: false } });
     expect(payload.target).toBeUndefined();
