@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add an opt-in DSH system-prompt contribution for the local adult and sensitive-topic research preset. Enable it only in a personal profile with `researchMode: true`; it does not alter the public bundle default.
+- Verify the prompt contribution through DSH's `systemPrompt` registry and add regression coverage for enabled and default-off behavior.
+
 ## 5.10.22 - 2026-11-27
 
 - Refresh the DSH settings card with a Paimon-inspired visual theme, including light and dark palettes.
