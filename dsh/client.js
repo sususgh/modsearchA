@@ -1432,17 +1432,17 @@ window.__ModuleLoader__.load({
       } catch (_) {}
       function fmt(n) {
         n = Math.max(0, Number(n) || 0);
-        return n < 1024 ? \`${n} B\` : n < 1048576 ? \`${(n / 1024).toFixed(1)} KB\` : \`${(n / 1048576).toFixed(2)} MB\`;
+        return n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
       }
       function draw() {
         // Replacing the rendered subtree while a finger is down breaks touch
         // dragging on mobile. Keep the current pointer interaction intact.
         if (drag) return;
         if (small) {
-          box.innerHTML = \`<div class="pill" role="button" tabindex="0" aria-label="打开流量监控"><span class="dot"></span><b>流量监控</b><span>${data ? fmt(data.downloadBytes) : '…'}</span><button data-a="open" aria-label="展开流量监控">⌃</button></div>\`;
+          box.innerHTML = `<div class="pill" role="button" tabindex="0" aria-label="打开流量监控"><span class="dot"></span><b>流量监控</b><span>${data ? fmt(data.downloadBytes) : '…'}</span><button data-a="open" aria-label="展开流量监控">⌃</button></div>`;
           return;
         }
-        box.innerHTML = \`<div class="panel"><div class="head"><b>◉ 实时 API 流量</b><button data-a="close" aria-label="关闭流量窗口" title="关闭窗口">×</button></div><div class="body"><div class="grid"><div class="cell"><div class="lab">累计下载</div><div class="val">${data ? fmt(data.downloadBytes) : '读取中…'}</div></div><div class="cell"><div class="lab">累计上传</div><div class="val">${data ? fmt(data.uploadBytes) : '读取中…'}</div></div><div class="cell"><div class="lab">API 请求</div><div class="val">${data ? data.requests || 0 : '—'}</div></div><div class="cell"><div class="lab">成功率</div><div class="val">${data ? ((data.requests ? (data.success || 0) / data.requests : 0) * 100).toFixed(1) + '%' : '—'}</div></div></div><div class="foot"><span>每 2 秒刷新</span><a href="/modsearch/traffic">完整监控 ↗</a></div></div></div>\`;
+        box.innerHTML = `<div class="panel"><div class="head"><b>◉ 实时 API 流量</b><button data-a="close" aria-label="关闭流量窗口" title="关闭窗口">×</button></div><div class="body"><div class="grid"><div class="cell"><div class="lab">累计下载</div><div class="val">${data ? fmt(data.downloadBytes) : '读取中…'}</div></div><div class="cell"><div class="lab">累计上传</div><div class="val">${data ? fmt(data.uploadBytes) : '读取中…'}</div></div><div class="cell"><div class="lab">API 请求</div><div class="val">${data ? data.requests || 0 : '—'}</div></div><div class="cell"><div class="lab">成功率</div><div class="val">${data ? ((data.requests ? (data.success || 0) / data.requests : 0) * 100).toFixed(1) + '%' : '—'}</div></div></div><div class="foot"><span>每 2 秒刷新</span><a href="/modsearch/traffic">完整监控 ↗</a></div></div></div>`;
       }
       function toggle(collapsed) {
         small = collapsed;
