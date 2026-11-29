@@ -715,8 +715,9 @@ function engineSummary(config = readModsearchConfig(), env = process.env) {
 /**
  * Apply one card submission to the shared file. Only the card's three concerns
  * can move: the engine preference, the named engine's own key, endpoint and
- * model, and automatic participation. `bin`, `allowPrivateNetwork`, `cooldown`
- * and `keylessFetch` stay CLI only, and every other key is copied through.
+ * model, automatic participation, and the independent keyless page-fetch
+ * switches. `bin`, `allowPrivateNetwork`, `cooldown` and every other key are
+ * copied through untouched.
  *
  * An absent or empty `apiKey` leaves the stored one alone: the card never
  * receives a key, so it must never be able to clear one by submitting the
