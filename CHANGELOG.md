@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add an opt-in DSH system-prompt contribution for the local adult and sensitive-topic research preset. Enable it only in a personal profile with `researchMode: true`; it does not alter the public bundle default.
+- Add an opt-in DSH system-prompt contribution for the local adult, sensitive-topic, free-expression, and viewpoint-open research preset. It discourages keyword-triggered refusals and supports evidence-based criticism and debate across political and social viewpoints. Enable it only in a personal profile with `researchMode: true`; it does not alter the public bundle default or override mandatory host/provider rules.
 - Verify the prompt contribution through DSH's `systemPrompt` registry and add regression coverage for enabled and default-off behavior.
 
 ## 5.10.22 - 2026-11-27
