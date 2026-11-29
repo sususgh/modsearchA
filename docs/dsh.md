@@ -215,3 +215,8 @@ If a user patch still names `searchProvider: modsearch`, change or remove that o
 - `settings card route skipped: Error: webserver: duplicate exact route "/modsearch/config"`: ModSearch 5.10.3 or older left its route behind when the plugin was switched off on the Plugins page. Restart dsh, or update ModSearch to 5.10.4 or newer.
 
 For errors emitted by the CLI itself, use [Troubleshooting](troubleshooting.md).
+
+
+### Separate free page-fetch APIs from CDN endpoints
+
+The **Anonymous free page-fetch APIs** switches independently control Firecrawl and Keenable keyless cloud fetching. The **provider-compatible API proxy / CDN endpoint** field only changes the provider API base URL. The two settings are persisted independently; changing a CDN/API endpoint does not enable or disable anonymous page fetching.
