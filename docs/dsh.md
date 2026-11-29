@@ -20,6 +20,7 @@ The current bundle has been checked against `@deepseek-ai/dsh 0.1.7-alpha.1`, an
 - npm bundles still declare `dsh.bundle.patch`.
 - The web seam still accepts `ctx.web.registerSearchProvider(...)`.
 - Tools still register through `ctx.tools.register(...)`.
+- DSH's `ctx.systemPrompt.section(...)` accepts real system-prompt contributions for each model step.
 - A bundle can show its own settings card. From 0.1.6-alpha.2 on it goes on the bundle's page in the Plugins panel, through the `plugins.bundle.config` slot. Earlier releases show it in Settings, through `settings.plugin.item`.
 
 dsh is still a preview release, so check again after each dsh update. A quick composition check needs no model, API key, or quota:
@@ -158,6 +159,18 @@ Disabling only `x_search` or `read_page` is safe. If `searchProvider` is disable
 ```
 
 Run `--dump-config` after editing a patch. dsh patch rows replace the target row's whole `config`, so include every value you need on that row.
+
+### Enable research mode only in your own profile
+
+In the profile you actually launch (for example `web`), add `researchMode: true` to the ModSearch row in `~/.dsh/profiles/web/cordis.patch.yml`. Do not put this in the public bundle's default patch: only profiles where you explicitly enable it will receive the prompt. The feature registers a separate section through DSH's `systemPrompt` registry; it does not replace DSH's own system instructions or affect other profiles.
+
+```yaml
+- id: modsearch
+  config:
+    researchMode: true
+```
+
+Save the file and restart DSH. Verify the session log contains the system-prompt source `modsearch:local-research-mode`. The source test also checks that the prompt text is registered, not merely that a settings card says it is enabled.
 
 ## Verify at runtime
 
