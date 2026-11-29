@@ -74,7 +74,7 @@ JSON 不支持注释，所以每个字段的说明在这里：
 | `engines.<name>.enabled` | boolean | 所有引擎 | 是否允许自动路由使用该引擎。省略表示启用。设为 `false` 会排除它，设为 `true` 会删除覆盖并回到内置默认。单次显式 `--engine` 仍会强制使用该引擎。 |
 | `engines.<name>.apiKey` | string | `tavily`、`exa`、`firecrawl`、`keenable` | 一个 API key，或用英文逗号分隔的多个 key。解析时会忽略空白和空项。鉴权、限流或配额失败时按顺序轮换 key。网络、5xx 或解析失败时直接切换下一个引擎。也可用环境变量 `TAVILY_API_KEY` / `EXA_API_KEY` / `FIRECRAWL_API_KEY` / `KEENABLE_API_KEY`，环境变量优先于文件。 |
 | `engines.<name>.baseURL` | string | `tavily`、`exa`、`firecrawl`、`keenable` | 替换官方主机的接口地址：兼容的第三方网关、代理、自建部署。必须是完整的 http(s) URL。也可用环境变量 `TAVILY_BASE_URL` / `EXA_BASE_URL` / `FIRECRAWL_BASE_URL` / `KEENABLE_BASE_URL`。设为空即取消。详见下方端点一节。 |
-| `engines.firecrawl.keylessFetch`、`engines.keenable.keylessFetch` | boolean | `firecrawl`、`keenable` | 允许该引擎在无 key 时通过它的云端抓取公网页面。默认 `true`（免注册抓取开箱即开）。设为 `false` 可让自动抓取远离该引擎的云端。配置了 key，或在你自己的全局配置里显式选择该引擎时仍会启用。 |
+| `engines.firecrawl.keylessFetch`、`engines.keenable.keylessFetch` | boolean | `firecrawl`、`keenable` | 允许该引擎在无 key 时通过它的云端抓取公网页面。默认 `true`（免注册抓取开箱即开）。设为 `false` 可让自动抓取远离该引擎的云端。配置了 key，或在你自己的全局配置里显式选择该引擎时仍会启用。DSH 设置卡片提供独立开关，与 API 兼容代理/CDN 地址分开保存。 |
 | `engines.<name>.bin` | string | `antigravity-cli`、`grok-cli` | 该引擎 CLI 的路径。默认在 `PATH` 上找 `agy` 和 `grok`。 |
 | `engines.<name>.model` | string | `antigravity-cli` | 引擎使用的模型。默认 `gemini-3.8-flash-low`。 |
 
