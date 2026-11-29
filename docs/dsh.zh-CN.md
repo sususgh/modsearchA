@@ -215,3 +215,8 @@ npx -y @deepseek-ai/dsh plugin --profile <name> remove @sususgh/modsearch-c
 - `settings card route skipped: Error: webserver: duplicate exact route "/modsearch/config"`：ModSearch 5.10.3 或更旧版本在「插件」页关掉插件时没有撤下路由。重启 dsh，或升级到 ModSearch 5.10.4 或更高版本。
 
 CLI 自身的错误见[故障排查](troubleshooting.zh-CN.md)。
+
+
+### 免费网页抓取 API 与 CDN 地址分开配置
+
+设置卡片中的「免费网页抓取 API（免密钥）」分别控制 Firecrawl、Keenable 的免密钥云端抓取通道；「服务商 API 兼容代理 / CDN 地址」只设置该引擎的 API 接口基址。两组设置独立保存，修改 CDN/API 地址不会开启或关闭免费抓取通道。
