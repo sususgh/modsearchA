@@ -64,13 +64,16 @@ window.__ModuleLoader__.load({
         automatic: 'Automatic (chain order decides)',
         // The keyless default is stated in the list, where an engine is chosen.
         keylessSuffix: ' (keyless free tier)',
-        edgeHint: 'Use only an edge proxy you control or trust that is compatible with this provider API. A CDN does not automatically accelerate uncached POST requests.',
+        edgeHint: 'This is only the provider API base URL / compatible proxy or CDN address. It is separate from the anonymous free page-fetch switches below. Use only an endpoint you control or trust; a CDN does not automatically accelerate uncached POST requests.',
         pickToConfigure: 'Pick an engine above to configure its key and endpoint.',
         engine: 'Preferred engine',
         apiKey: 'API key',
         apiKeyHint:
           'Separate multiple keys with commas. ModSearch rotates to the next key after authentication, rate-limit, or quota failures.',
-        baseUrl: 'API / CDN-compatible edge endpoint',
+        baseUrl: 'Provider-compatible API proxy / CDN endpoint',
+        freeFetchTitle: 'Anonymous free page-fetch APIs',
+        freeFetchHint: 'Independent of the API / CDN endpoint above. These switches control keyless cloud page fetching; a configured API key or an explicitly selected engine follows the engine rules.',
+        freeFetchFirecrawl: 'Firecrawl free page fetch', freeFetchKeenable: 'Keenable free page fetch',
         model: 'Model / Search Engine ID (cx)',
         stored: 'stored, leave empty to keep it',
         unset: 'not set',
@@ -116,12 +119,15 @@ window.__ModuleLoader__.load({
         section: '引擎设置',
         automatic: '自动（按故障转移顺序）',
         keylessSuffix: '（免注册免费）',
-        edgeHint: '仅填写你自己部署或可信、且兼容该服务商 API 协议的边缘代理地址。CDN 不会自动加速未缓存的 POST 请求。',
+        edgeHint: '这里只填写服务商 API 的兼容代理 / CDN 接口基址，与下方免密钥免费网页抓取 API 独立配置。只使用自己部署或可信的节点；CDN 不会自动加速未缓存的 POST 请求。',
         pickToConfigure: '在上面选一个引擎，才能配置它的密钥和地址。',
         engine: '首选引擎',
         apiKey: 'API 密钥',
         apiKeyHint: '多个密钥用英文逗号分隔。鉴权、限流或配额失败时会自动轮换到下一个密钥。',
-        baseUrl: 'API / CDN 兼容加速节点地址',
+        baseUrl: '服务商 API 兼容代理 / CDN 地址',
+        freeFetchTitle: '免费网页抓取 API（免密钥）',
+        freeFetchHint: '与上方 API / CDN 地址完全分开。这里单独控制 Firecrawl、Keenable 的免密钥云端网页抓取通道；已配置 API Key 或手动指定引擎时仍按引擎规则处理。',
+        freeFetchFirecrawl: 'Firecrawl 免费网页抓取', freeFetchKeenable: 'Keenable 免费网页抓取',
         model: '模型 / Google 搜索引擎 ID（cx）',
         stored: '已保存，留空即不改动',
         unset: '未设置',
@@ -208,6 +214,7 @@ window.__ModuleLoader__.load({
         apiKey: '',
         baseURL: current.baseURL || '',
         model: current.model || '',
+        keylessFetch: Object.fromEntries(['firecrawl', 'keenable'].map((name) => [name, summary.engines?.[name]?.keylessFetch !== false])),
         enabled: Object.assign(
           {},
           keepEnabled ||
@@ -268,6 +275,13 @@ window.__ModuleLoader__.load({
       if (Object.keys(enabled).length > 0) {
         payload.enabled = enabled;
       }
+      var keylessFetch = {};
+      ['firecrawl', 'keenable'].forEach((name) => {
+        var before = summary.engines?.[name]?.keylessFetch !== false;
+        var after = draft.keylessFetch?.[name] !== false;
+        if (after !== before) keylessFetch[name] = after;
+      });
+      if (Object.keys(keylessFetch).length > 0) payload.keylessFetch = keylessFetch;
       if (draft.engine !== summary.engine) {
         payload.engine = draft.engine;
       }
@@ -747,6 +761,9 @@ window.__ModuleLoader__.load({
                 (name) =>
                   (draft.enabled?.[name] !== false) !==
                   (summary.engines?.[name]?.enabled !== false),
+              ) ||
+              ['firecrawl', 'keenable'].some((name) =>
+                (draft.keylessFetch?.[name] !== false) !== (summary.engines?.[name]?.keylessFetch !== false),
               );
 
             const set = (key, value) => {
@@ -985,6 +1002,31 @@ window.__ModuleLoader__.load({
                 : null,
               canKey && draft.engine !== 'google' ? textField(t.baseUrl, 'baseURL', draft.engine === 'azure' ? 'Azure Foundry toolbox 的 HTTPS MCP URL' : t.endpointFallback) : null,
               canKey && draft.engine !== 'google' ? hint(t.edgeHint, 'edge-endpoint-hint') : null,
+              fieldRow(
+                t.freeFetchTitle,
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+                  ...[
+                    ['firecrawl', t.freeFetchFirecrawl],
+                    ['keenable', t.freeFetchKeenable],
+                  ].map(([name, label]) =>
+                    h(
+                      'label',
+                      { key: name, style: { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', cursor: 'pointer' } },
+                      h('input', {
+                        type: 'checkbox',
+                        checked: draft.keylessFetch?.[name] !== false,
+                        onChange: (event) => set('keylessFetch', Object.assign({}, draft.keylessFetch, { [name]: event.target.checked })),
+                      }),
+                      label,
+                    ),
+                  ),
+                  h('div', { style: { fontSize: '12px', lineHeight: 1.55, color: 'var(--dsw-alias-label-tertiary, inherit)' } }, t.freeFetchHint),
+                ),
+                'free-fetch-apis',
+              ),
+
               // Where the key is coming from, said once: a save cannot beat an
               // environment variable, and silence here would read as the save
               // having done nothing.
@@ -1362,45 +1404,115 @@ window.__ModuleLoader__.load({
     // Floating API traffic widget: mounted outside the chat tree so it survives
     // DSH SPA conversation changes. Reads the existing usage endpoint only.
     function mountTrafficMiniWidget() {
-      // The plugin's client tests execute this bundle without a browser DOM.
-      // Keep the global widget browser-only and leave the settings card testable.
       if (
-        typeof document !== 'object' ||
-        !document ||
+        typeof document !== 'object' || !document ||
         typeof document.getElementById !== 'function' ||
-        typeof document.createElement !== 'function' ||
-        !document.body
-      ) {
-        return;
-      }
+        typeof document.createElement !== 'function' || !document.body
+      ) return;
       if (document.getElementById('modsearch-traffic-mini-host')) return;
-      var host=document.createElement('div');
-      host.id='modsearch-traffic-mini-host';
-      host.style.cssText='position:fixed;right:14px;bottom:88px;z-index:2147483000;';
-      var root=host.attachShadow?host.attachShadow({mode:'open'}):host;
-      var css=document.createElement('style');
-      css.textContent=':host{all:initial}.s{font:12px/1.45 system-ui,sans-serif;color:#eaf7ff;letter-spacing:.15px}.pill,.panel{background:linear-gradient(145deg,rgba(7,19,37,.98),rgba(9,29,49,.96));border:1px solid rgba(55,190,255,.48);box-shadow:0 0 0 1px rgba(30,130,190,.12),0 10px 34px #0009,0 0 22px rgba(0,190,255,.12);backdrop-filter:blur(16px)}.pill{display:flex;gap:9px;align-items:center;border-radius:22px;padding:8px 12px;cursor:grab;user-select:none}.dot{width:7px;height:7px;border-radius:50%;background:#42f5c5;box-shadow:0 0 9px #42f5c5}.panel{width:min(292px,calc(100vw - 28px));border-radius:14px;overflow:hidden}.head{display:flex;justify-content:space-between;padding:11px 13px;border-bottom:1px solid rgba(55,190,255,.25);background:linear-gradient(90deg,rgba(0,174,255,.13),transparent);cursor:grab}.head b{color:#9ceaff;text-shadow:0 0 12px rgba(0,190,255,.35)}.head button,.pill button{background:none;border:0;color:#9ceaff;font:inherit}.body{padding:11px 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cell{background:linear-gradient(145deg,rgba(19,49,74,.9),rgba(10,30,50,.9));border:1px solid rgba(72,171,220,.18);border-radius:9px;padding:9px}.lab{font-size:10px;color:#8eacc5}.val{font-size:15px;font-weight:750;margin-top:3px;color:#f1fbff;text-shadow:0 0 10px rgba(40,190,255,.18)}.foot{display:flex;justify-content:space-between;margin-top:10px;font-size:10px;color:#8eacc5}a{color:#69ddff;text-decoration:none}a:hover{color:#b6f2ff;text-shadow:0 0 8px #39cfff}';
+
+      var host = document.createElement('div');
+      host.id = 'modsearch-traffic-mini-host';
+      host.style.cssText = 'position:fixed;right:14px;bottom:88px;z-index:2147483000;';
+      var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+      var css = document.createElement('style');
+      css.textContent = ':host{all:initial}.s{font:12px/1.45 system-ui,sans-serif;color:#eaf7ff;letter-spacing:.15px}.pill,.panel{background:linear-gradient(145deg,rgba(7,19,37,.98),rgba(9,29,49,.96));border:1px solid rgba(55,190,255,.48);box-shadow:0 0 0 1px rgba(30,130,190,.12),0 10px 34px #0009,0 0 22px rgba(0,190,255,.12);backdrop-filter:blur(16px)}.pill{display:flex;gap:9px;align-items:center;border-radius:22px;padding:8px 12px;cursor:grab;user-select:none;touch-action:none}.pill:active,.head:active{cursor:grabbing}.dot{width:7px;height:7px;border-radius:50%;background:#42f5c5;box-shadow:0 0 9px #42f5c5}.panel{width:min(292px,calc(100vw - 28px));border-radius:14px;overflow:hidden}.head{display:flex;justify-content:space-between;padding:11px 13px;border-bottom:1px solid rgba(55,190,255,.25);background:linear-gradient(90deg,rgba(0,174,255,.13),transparent);cursor:grab;user-select:none;touch-action:none}.head b{color:#9ceaff;text-shadow:0 0 12px rgba(0,190,255,.35)}.head button,.pill button{background:none;border:0;color:#9ceaff;font:inherit;cursor:pointer;padding:3px 5px}.body{padding:11px 12px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cell{background:linear-gradient(145deg,rgba(19,49,74,.9),rgba(10,30,50,.9));border:1px solid rgba(72,171,220,.18);border-radius:9px;padding:9px}.lab{font-size:10px;color:#8eacc5}.val{font-size:15px;font-weight:750;margin-top:3px;color:#f1fbff;text-shadow:0 0 10px rgba(40,190,255,.18)}.foot{display:flex;justify-content:space-between;margin-top:10px;font-size:10px;color:#8eacc5}a{color:#69ddff;text-decoration:none}a:hover{color:#b6f2ff;text-shadow:0 0 8px #39cfff}';
       root.appendChild(css);
-      var box=document.createElement('div');box.className='s';root.appendChild(box);
-      var small=true,data=null,drag=null,p,r;
-      try{small=localStorage.getItem('modsearch-traffic-mini-collapsed')!=='0';p=JSON.parse(localStorage.getItem('modsearch-traffic-mini-position')||'null');if(p){host.style.right=Math.max(0,p.right)+'px';host.style.bottom=Math.max(0,p.bottom)+'px';}}catch(_){}
-      function fmt(n){n=Math.max(0,Number(n)||0);return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';}
-      function draw(){
-        if(small){box.innerHTML='<div class="pill"><span class="dot"></span><b>流量监控</b><span>'+(data?fmt(data.downloadBytes):'…')+'</span><button data-a="open">⌃</button></div>';return;}
-        box.innerHTML='<div class="panel"><div class="head"><b>◉ 实时 API 流量</b><button data-a="close">−</button></div><div class="body"><div class="grid"><div class="cell"><div class="lab">累计下载</div><div class="val">'+(data?fmt(data.downloadBytes):'读取中…')+'</div></div><div class="cell"><div class="lab">累计上传</div><div class="val">'+(data?fmt(data.uploadBytes):'读取中…')+'</div></div><div class="cell"><div class="lab">API 请求</div><div class="val">'+(data?data.requests||0:'—')+'</div></div><div class="cell"><div class="lab">成功率</div><div class="val">'+(data?((data.requests?(data.success||0)/data.requests:0)*100).toFixed(1)+'%':'—')+'</div></div></div><div class="foot"><span>每 2 秒刷新</span><a href="/modsearch/traffic">完整监控 ↗</a></div></div></div>';
+      var box = document.createElement('div');
+      box.className = 's';
+      root.appendChild(box);
+      var small = true, data = null, drag = null, timer = null, stopped = false;
+      try {
+        small = localStorage.getItem('modsearch-traffic-mini-collapsed') !== '0';
+        var saved = JSON.parse(localStorage.getItem('modsearch-traffic-mini-position') || 'null');
+        if (saved && Number.isFinite(saved.right) && Number.isFinite(saved.bottom)) {
+          host.style.right = Math.max(0, saved.right) + 'px';
+          host.style.bottom = Math.max(0, saved.bottom) + 'px';
+        }
+      } catch (_) {}
+      function fmt(n) {
+        n = Math.max(0, Number(n) || 0);
+        return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
       }
-      function toggle(v){small=v;try{localStorage.setItem('modsearch-traffic-mini-collapsed',v?'1':'0');}catch(_){}draw();}
-      var wasDragged=false;
-      box.addEventListener('click',function(e){if(wasDragged){wasDragged=false;e.preventDefault();return;}var b=e.target.closest&&e.target.closest('[data-a]');if(b){toggle(b.getAttribute('data-a')==='close');}else if(small)toggle(false);});
-      box.addEventListener('pointerdown',function(e){var h=e.target.closest&&e.target.closest('.pill,.head');if(!h||e.target.closest('button,a'))return;wasDragged=false;drag={x:e.clientX,y:e.clientY,r:parseFloat(host.style.right)||14,b:parseFloat(host.style.bottom)||88,pointerId:e.pointerId,moved:false};try{box.setPointerCapture(e.pointerId);}catch(_){};});
-      box.addEventListener('pointermove',function(e){if(!drag|| (drag.pointerId!=null&&e.pointerId!==drag.pointerId))return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved&&Math.hypot(dx,dy)<4)return;drag.moved=true;wasDragged=true;host.style.right=Math.max(0,drag.r-dx)+'px';host.style.bottom=Math.max(0,drag.b-dy)+'px';});
-      function end(e){if(!drag)return;var pointerId=drag.pointerId;drag=null;try{if(pointerId!=null&&box.hasPointerCapture(pointerId))box.releasePointerCapture(pointerId);}catch(_){}try{localStorage.setItem('modsearch-traffic-mini-position',JSON.stringify({right:parseFloat(host.style.right)||14,bottom:parseFloat(host.style.bottom)||88}));}catch(_){}}
-      box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
-      document.body.appendChild(host);draw();
-      var stopped=false;
-      async function refresh(){if(stopped||!host.isConnected)return;try{r=await fetch('/modsearch/usage',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);data=await r.json();draw();}catch(_){}}
-      refresh();var timer=window.setInterval(refresh,2000);
-      window.addEventListener('pagehide',function(){stopped=true;window.clearInterval(timer);},{once:true});
+      function draw() {
+        // Replacing the rendered subtree while a finger is down breaks touch
+        // dragging on mobile. Keep the current pointer interaction intact.
+        if (drag) return;
+        if (small) {
+          box.innerHTML = '<div class="pill" role="button" tabindex="0" aria-label="打开流量监控"><span class="dot"></span><b>流量监控</b><span>' + (data ? fmt(data.downloadBytes) : '…') + '</span><button data-a="open" aria-label="展开流量监控">⌃</button></div>';
+          return;
+        }
+        box.innerHTML = '<div class="panel"><div class="head"><b>◉ 实时 API 流量</b><button data-a="close" aria-label="关闭流量窗口" title="关闭窗口">×</button></div><div class="body"><div class="grid"><div class="cell"><div class="lab">累计下载</div><div class="val">' + (data ? fmt(data.downloadBytes) : '读取中…') + '</div></div><div class="cell"><div class="lab">累计上传</div><div class="val">' + (data ? fmt(data.uploadBytes) : '读取中…') + '</div></div><div class="cell"><div class="lab">API 请求</div><div class="val">' + (data ? data.requests || 0 : '—') + '</div></div><div class="cell"><div class="lab">成功率</div><div class="val">' + (data ? ((data.requests ? (data.success || 0) / data.requests : 0) * 100).toFixed(1) + '%' : '—') + '</div></div></div><div class="foot"><span>每 2 秒刷新</span><a href="/modsearch/traffic">完整监控 ↗</a></div></div></div>';
+      }
+      function toggle(collapsed) {
+        small = collapsed;
+        try { localStorage.setItem('modsearch-traffic-mini-collapsed', collapsed ? '1' : '0'); } catch (_) {}
+        draw();
+      }
+      var wasDragged = false;
+      box.addEventListener('click', function (event) {
+        if (wasDragged) { wasDragged = false; event.preventDefault(); return; }
+        var button = event.target.closest && event.target.closest('[data-a]');
+        if (button) toggle(button.getAttribute('data-a') === 'close');
+        else if (small) toggle(false);
+      });
+      box.addEventListener('keydown', function (event) {
+        if (small && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); toggle(false); }
+      });
+      box.addEventListener('pointerdown', function (event) {
+        var handle = event.target.closest && event.target.closest('.pill,.head');
+        if (!handle || (event.target.closest && event.target.closest('button,a'))) return;
+        wasDragged = false;
+        drag = {
+          x: event.clientX, y: event.clientY,
+          right: Number.parseFloat(host.style.right) || 14,
+          bottom: Number.parseFloat(host.style.bottom) || 88,
+          pointerId: event.pointerId, moved: false,
+        };
+        try { box.setPointerCapture(event.pointerId); } catch (_) {}
+        if (event.cancelable) event.preventDefault();
+      });
+      box.addEventListener('pointermove', function (event) {
+        if (!drag || (drag.pointerId != null && event.pointerId !== drag.pointerId)) return;
+        var dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+        drag.moved = true;
+        wasDragged = true;
+        host.style.right = Math.max(0, drag.right - dx) + 'px';
+        host.style.bottom = Math.max(0, drag.bottom - dy) + 'px';
+      });
+      function end(event) {
+        if (!drag || (drag.pointerId != null && event.pointerId != null && event.pointerId !== drag.pointerId)) return;
+        var pointerId = drag.pointerId;
+        drag = null;
+        try { if (pointerId != null && box.hasPointerCapture(pointerId)) box.releasePointerCapture(pointerId); } catch (_) {}
+        try {
+          localStorage.setItem('modsearch-traffic-mini-position', JSON.stringify({
+            right: Math.max(0, Number.parseFloat(host.style.right) || 14),
+            bottom: Math.max(0, Number.parseFloat(host.style.bottom) || 88),
+          }));
+        } catch (_) {}
+        draw();
+      }
+      box.addEventListener('pointerup', end);
+      box.addEventListener('pointercancel', end);
+      document.body.appendChild(host);
+      draw();
+      async function refresh() {
+        if (stopped || !host.isConnected) return;
+        try {
+          var response = await fetch('/modsearch/usage', { cache: 'no-store' });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          data = await response.json();
+          draw();
+        } catch (_) {}
+      }
+      refresh();
+      timer = window.setInterval(refresh, 2000);
+      window.addEventListener('pagehide', function () {
+        stopped = true;
+        window.clearInterval(timer);
+      }, { once: true });
     }
 
     function registerCard(ctx) {
