@@ -36,12 +36,11 @@ Hit a problem? [Open an issue](https://github.com/liustack/modsearch/issues/new/
 
 ## Known issues
 
-- **Traffic monitor:** after opening the traffic monitor from its icon, the panel currently cannot be closed. This is a known issue and has not yet been fixed.
 
 ## API traffic monitor and edge endpoints
 
-- The dsh chat includes a draggable floating API traffic monitor for ModSearch web-search and page-fetch requests. It reports measured request counts, payload upload/download bytes, status success, and refreshes every two seconds. The compact widget position is remembered; closing the expanded panel returns to the compact widget.
-- A provider's `Base URL` can point to a trusted, provider-compatible edge proxy/CDN endpoint. Use an endpoint you operate or have vetted. Public free proxy nodes are not bundled: their uptime, privacy, and authorization cannot be guaranteed, and CDN caching does not speed up arbitrary uncached API POST requests.
+- The dsh chat includes a draggable floating API traffic monitor for ModSearch web-search and page-fetch requests. It reports measured request counts, payload upload/download bytes, status success, and refreshes every two seconds. Touch dragging is supported; closing the expanded panel returns to the compact icon, which can reopen it.
+- A provider's `Base URL` is only the provider-compatible API proxy/CDN endpoint. The anonymous free page-fetch APIs (Firecrawl and Keenable) have separate per-engine switches in the DSH settings card; changing a CDN/API base URL does not turn those free fetch channels on or off. Use an endpoint you operate or have vetted. Public free proxy nodes are not bundled: their uptime, privacy, and authorization cannot be guaranteed, and CDN caching does not speed up arbitrary uncached API POST requests.
 
 ## Features
 
